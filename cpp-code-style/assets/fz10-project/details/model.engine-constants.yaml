@@ -1,0 +1,9 @@
+id: model.engine-constants
+config:
+  requirement:
+  - 优先复用引擎 base/Constant.h，禁止重复定义同义圆周率、单位换算、比较容差等常量
+  - Export/modelconfig/scenario 角度用度，内部三角计算用弧度，边界使用 DEG_TO_RAD/RAD_TO_DEG
+  - 同一编译单元保持一套地球常量前缀；可改写参数的宏只传可赋值且无副作用的实参
+  - 引擎只读；完整宏表和例外按项目 AGENTS.md 查阅
+  references:
+  - AGENTS.md

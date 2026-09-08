@@ -1,0 +1,6 @@
+id: cpp.function-declarations
+config:
+  requirement:
+  - 函数通常在头文件声明、源文件实现
+  - 声明给出默认参数，实现用注释展示，例如 int param /*= 0*/
+  - 类声明说明功能和用法；成员函数声明前说明名称、用途、参数与返回语义

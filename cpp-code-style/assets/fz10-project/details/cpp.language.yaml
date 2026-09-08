@@ -1,0 +1,5 @@
+id: cpp.language
+config:
+  requirement:
+  - 使用 C++11，不引入更高版本语言特性
+  - Windows 构建和引擎运行要求以项目 AGENTS.md 为准，读取本规则不授权构建

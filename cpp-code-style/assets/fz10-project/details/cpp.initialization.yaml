@@ -1,0 +1,6 @@
+id: cpp.initialization
+config:
+  requirement:
+  - 类成员默认值一般通过构造函数初始化列表给出
+  - 类显式提供构造和析构，允许 = default、= delete 等形式
+  - 不为风格机械移动有副作用的初始化表达式

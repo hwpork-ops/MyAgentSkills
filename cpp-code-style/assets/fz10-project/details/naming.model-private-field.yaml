@@ -1,0 +1,10 @@
+id: naming.model-private-field
+config:
+  selection: 结合类型职责、继承和装订关系确认模型私有参数结构体；不只看 Private 后缀
+  parameters:
+    case: PascalCase
+  requirement:
+  - 字段使用首字母大写驼峰
+  - 重命名前核对 .h/.cpp、Export、modelconfig、scenario 和详细设计的引用与兼容性
+  exceptions:
+  - 外部 SDK 等本项目无权更改的声明

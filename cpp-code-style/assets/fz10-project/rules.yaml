@@ -1,0 +1,172 @@
+schemaVersion: 1
+rules:
+- id: format.indentation
+  summary: Tab 缩进，暂按四列解释
+  appliesTo: C++ 源文件和头文件
+  enabled: true
+  severity: required
+  execution:
+    check: automated
+    fix: automated
+  reason: 旧规范要求 Tab；四列及对齐空格需在导入时确认
+  config:
+    handler: clang-format
+    options:
+      IndentWidth: 4
+      TabWidth: 4
+      UseTab: ForIndentation
+      ContinuationIndentWidth: 4
+  source: FZ10 项目代码规范.md 与 AGENTS.md；用户确认作为项目约定初稿
+- id: files.line-ending
+  summary: 项目固定使用 CRLF
+  appliesTo: C++ 源文件和头文件
+  enabled: true
+  severity: required
+  execution:
+    check: automated
+    fix: automated
+  config:
+    handler: clang-format
+    options:
+      LineEnding: CRLF
+  source: FZ10 项目代码规范.md 与 AGENTS.md；用户确认作为项目约定初稿
+- id: files.encoding
+  summary: 项目固定 UTF-8 无 BOM
+  appliesTo: C++ 源文件和头文件
+  enabled: true
+  severity: required
+  execution:
+    check: automated
+    fix: unavailable
+  config:
+    handler: utf8-no-bom
+  source: FZ10 项目代码规范.md 与 AGENTS.md；用户确认作为项目约定初稿
+- id: cpp.language
+  summary: 模型使用 C++11
+  appliesTo: FZ10 模型 C++ 代码
+  enabled: true
+  severity: required
+  execution:
+    check: semantic
+    fix: semantic
+  detail: details/cpp.language.yaml
+  source: FZ10 项目代码规范.md 与 AGENTS.md；用户确认作为项目约定初稿
+- id: naming.model-private-field
+  summary: 模型私有参数字段采用 PascalCase
+  appliesTo: 模型私有参数结构体字段
+  enabled: true
+  severity: required
+  execution:
+    check: semantic
+    fix: semantic
+  overrides:
+  - naming.struct-field
+  detail: details/naming.model-private-field.yaml
+  source: FZ10 项目代码规范.md 与 AGENTS.md；用户确认作为项目约定初稿
+- id: naming.fz-variables
+  summary: 变量体现用途及复杂类型，底层函数保留命名例外
+  appliesTo: FZ10 变量和底层函数
+  enabled: true
+  severity: required
+  execution:
+    check: semantic
+    fix: semantic
+  overrides:
+  - naming.identifiers
+  - naming.abbreviations
+  detail: details/naming.fz-variables.yaml
+  source: FZ10 项目代码规范.md 与 AGENTS.md；用户确认作为项目约定初稿
+- id: cpp.initialization
+  summary: 成员默认值一般放在构造初始化列表
+  appliesTo: FZ10 类成员初始化
+  enabled: true
+  severity: required
+  execution:
+    check: semantic
+    fix: semantic
+  detail: details/cpp.initialization.yaml
+  source: FZ10 项目代码规范.md 与 AGENTS.md；用户确认作为项目约定初稿
+- id: cpp.namespace
+  summary: 显式限定命名空间，嵌套尽量少于三层
+  appliesTo: FZ10 命名空间
+  enabled: true
+  severity: required
+  execution:
+    check: semantic
+    fix: semantic
+  detail: details/cpp.namespace.yaml
+  source: FZ10 项目代码规范.md 与 AGENTS.md；用户确认作为项目约定初稿
+- id: cpp.class-layout
+  summary: 类成员按静态性、类别和访问级别组织
+  appliesTo: FZ10 类声明
+  enabled: true
+  severity: required
+  execution:
+    check: semantic
+    fix: semantic
+  detail: details/cpp.class-layout.yaml
+  source: FZ10 项目代码规范.md 与 AGENTS.md；用户确认作为项目约定初稿
+- id: cpp.function-declarations
+  summary: 声明与实现分离，实现注明默认参数值
+  appliesTo: FZ10 函数与成员函数
+  enabled: true
+  severity: required
+  execution:
+    check: semantic
+    fix: semantic
+  detail: details/cpp.function-declarations.yaml
+  source: FZ10 项目代码规范.md 与 AGENTS.md；用户确认作为项目约定初稿
+- id: cpp.case-block
+  summary: 每个 case 使用独立大括号块
+  appliesTo: switch-case 语句
+  enabled: true
+  severity: required
+  execution:
+    check: semantic
+    fix: semantic
+  detail: details/cpp.case-block.yaml
+  source: FZ10 项目代码规范.md 与 AGENTS.md；用户确认作为项目约定初稿
+- id: cpp.value-transfer
+  summary: 复杂对象传递和返回避免不必要复制
+  appliesTo: FZ10 复杂类型传参和返回
+  enabled: true
+  severity: required
+  execution:
+    check: semantic
+    fix: semantic
+  detail: details/cpp.value-transfer.yaml
+  source: FZ10 项目代码规范.md 与 AGENTS.md；用户确认作为项目约定初稿
+- id: comments.fz-model
+  summary: 模型注释补充单位、默认值和装订所有权
+  appliesTo: FZ10 模型类型、函数、成员、Private 与 Export
+  enabled: true
+  severity: required
+  execution:
+    check: semantic
+    fix: semantic
+  detail: details/comments.fz-model.yaml
+  source: FZ10 项目代码规范.md 与 AGENTS.md；用户确认作为项目约定初稿
+- id: model.engine-constants
+  summary: 复用引擎常量，边界用度内部用弧度
+  appliesTo: FZ10 模型几何、物理量与装订
+  enabled: true
+  severity: required
+  execution:
+    check: semantic
+    fix: semantic
+  detail: details/model.engine-constants.yaml
+  source: FZ10 项目代码规范.md 与 AGENTS.md；用户确认作为项目约定初稿
+- id: format.cpp-standard
+  summary: 按 C++11 解释格式选项
+  appliesTo: FZ10 模型 C++ 文件
+  enabled: true
+  severity: required
+  execution:
+    check: automated
+    fix: automated
+  source: FZ10 AGENTS.md 的 C++11 版本要求
+  config:
+    handler: clang-format
+    options:
+      Standard: Cpp11
+    requirement: 这里只控制格式工具的语言解释，不替代 cpp.language 的语言特性审查

@@ -1,0 +1,6 @@
+id: cpp.namespace
+config:
+  requirement:
+  - 尽量避免 using namespace，使用限定名称或特定 using 别名
+  - 嵌套深度尽量少于三层
+  - 命名空间 PascalCase，左括号同行，内部不缩进
