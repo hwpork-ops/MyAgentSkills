@@ -11,6 +11,8 @@ description: Initialize and maintain the confirmed system, user, and project C++
 
 有序初始化和维护流程见 [initialization.md](references/initialization.md)；需要解释或归一化规则来源时，阅读 [source-normalization.md](references/source-normalization.md)。
 
+建立或修改规则时，必须优先拆分为细粒度、单一意图的规则。每条规则只对应一个可独立确认、启用、禁用、覆盖和审查的规范要求，以及一个清晰的主要对象范围。不同对象、不同来源章节或不同覆盖边界应使用不同 ID；不要用宽泛的 `summary`、`appliesTo` 或 `detail` 把多个独立要求包装成一条规则。
+
 先运行 `status`。按系统、用户、项目的顺序处理缺失层。每次变更前，都要展示准确的提案内容、目标路径、目标层级、来源和覆盖影响。使用 `propose` 生成提案，询问用户是否确认展示的提案及目标层级，然后使用 `apply --confirm <digest>`。digest 只用于标识提案，不代表用户同意。
 
 内置规则包是 `assets/system-profiles/` 下的本地快照；初始化时不得访问其官方网站来源。用户提供的 URL、文件或文档属于独立的自定义来源流程，必须保留来源元数据，但不能将来源原文复制到规则数据中。
