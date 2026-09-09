@@ -10,6 +10,9 @@ import unittest
 import yaml
 
 CLI = Path(__file__).resolve().parents[1] / "scripts" / "style.py"
+MANAGER = CLI.parents[2] / "cpp-code-style-manager"
+CATALOG = MANAGER / "assets" / "system-profiles" / "index.yaml"
+GOOGLE = MANAGER / "assets" / "system-profiles" / "google" / "rules.yaml"
 
 
 def rule(rule_id="format.indentation", options=None):
@@ -246,6 +249,36 @@ class CLITest(unittest.TestCase):
 
         mismatch = self.write_catalog(package_revision="different")
         self.assertEqual(self.invoke("status", "--catalog", mismatch, ok=False).returncode, 2)
+
+    def install_google_system(self):
+        plan = self.output("propose", "--layer", "system", "--input", GOOGLE)
+        proposal = self.root / "system.json"
+        proposal.write_text(json.dumps(plan), encoding="utf-8")
+        self.output("apply", "--proposal", proposal, "--confirm", plan["digest"])
+
+    def test_shipped_google_profile_initializes_system_offline(self):
+        self.install_google_system()
+        self.layer(self.user_data)
+        self.layer(self.project_data)
+        status = self.output("status", "--catalog", CATALOG)
+        self.assertTrue(status["ready"])
+        self.assertFalse(status["upgradeAvailable"])
+        self.assertEqual(
+            yaml.safe_load((self.system_data / "rules.yaml").read_text(encoding="utf-8"))["baseStyle"],
+            "Google",
+        )
+
+    def test_shipped_google_profile_is_progressively_disclosed(self):
+        self.install_google_system()
+        listed = self.output("list", "--layer", "system")
+        self.assertTrue(listed["rules"])
+        self.assertTrue(all("config" not in item for item in listed["rules"]))
+        detail = self.output("get", "language.type-deduction", "--layer", "system")
+        self.assertIn("requirement", detail["rule"]["config"])
+
+    def test_manager_has_no_duplicate_cli_implementation(self):
+        self.assertTrue(CLI.is_file())
+        self.assertFalse((MANAGER / "scripts").exists())
 
     def test_project_wins_and_list_does_not_disclose_config(self):
         self.layer(self.user_data, rule(options={"IndentWidth": 2}))
