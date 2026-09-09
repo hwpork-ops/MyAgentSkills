@@ -1,6 +1,0 @@
-id: cpp.organization
-config:
-  requirement:
-  - 不使用 .inc 编译单元
-  - 单个 .cpp 超过约 800～1000 行时考虑按职责拆分
-  - 不为缩短代码牺牲失败语义或可读性

@@ -1,7 +1,0 @@
-id: naming.identifiers
-config:
-  requirement:
-  - 类型、类、枚举、函数和成员函数采用 PascalCase；局部变量与参数采用 camelCase
-  - 类成员变量采用 _camelCase；常量采用 kPascalCase
-  - 命名空间采用 PascalCase；已有公共 API 和外部 SDK 约定不得只为风格擅自改名
-  - 枚举值使用枚举类型名称首字母缩写 + 下划线 + PascalCase，例如 ModelExecutionRequestKind::MERK_Tick

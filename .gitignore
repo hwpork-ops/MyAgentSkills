@@ -1,3 +1,5 @@
 __pycache__/
 *.py[cod]
 .venv/
+/pv2-user/
+/fz10-project/

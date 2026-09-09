@@ -1,5 +1,0 @@
-id: cpp.case-block
-config:
-  requirement:
-  - 每个 case 下必须带大括号
-  - 检查连续标签、贯穿行为和局部变量作用域，不机械包裹改变语义

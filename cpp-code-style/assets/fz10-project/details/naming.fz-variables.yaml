@@ -1,7 +1,0 @@
-id: naming.fz-variables
-config:
-  requirement:
-  - 临时变量带 tmp，缓存变量带 buff；复杂 Map/指针变量带 map/ptr 等类型提示
-  - 普通变量、参数 camelCase，类成员 _camelCase，普通函数 PascalCase
-  - 涉及操作系统或语言底层的函数允许以下划线开头、分隔的全小写命名
-  selection: 只在 tmp/buff/map/ptr 类型用途提示及底层函数命名上替代用户规则；其他缩写、类型、枚举、常量等继续遵循用户规则

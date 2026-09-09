@@ -190,22 +190,21 @@ class CLITest(unittest.TestCase):
             self.assertEqual(source.read_bytes(), content)
 
 
-    def test_shipped_profiles_import_without_installing_and_keep_scope(self):
-        assets = CLI.parents[1] / "assets"
-        for layer, folder in (("user", "pv2-user"), ("project", "fz10-project")):
-            plan = self.output("propose", "--layer", layer, "--input", assets / folder / "rules.yaml")
-            path = self.root / (layer + ".json")
-            path.write_text(json.dumps(plan), encoding="utf-8")
-            self.output("apply", "--proposal", path, "--confirm", plan["digest"])
+    def test_synthetic_layer_fixtures_import_and_keep_scope(self):
+        fixtures = Path(__file__).parent / "fixtures" / "layers"
+        for layer in ("user", "project"):
+            plan = self.output(
+                "propose", "--layer", layer,
+                "--input", fixtures / layer / "rules.yaml",
+            )
+            proposal = self.root / f"{layer}.json"
+            proposal.write_text(json.dumps(plan), encoding="utf-8")
+            self.output("apply", "--proposal", proposal, "--confirm", plan["digest"])
         self.assertTrue(self.output("validate")["valid"])
         private = self.output("get", "naming.model-private-field")
         self.assertEqual(private["rule"]["overrides"], ["naming.struct-field"])
         self.assertEqual(private["layer"], "project")
         self.assertEqual(self.output("get", "naming.struct-field")["layer"], "user")
-        if shutil.which("clang-format"):
-            options = yaml.safe_load(self.output("export")["content"])
-            self.assertEqual(options["UseTab"], "ForIndentation")
-            self.assertEqual(options["ColumnLimit"], 160)
 
     def test_duplicate_format_leaf_and_cyclic_overrides_are_rejected(self):
         self.layer(self.project_data, rule(), rule("format.other"))
