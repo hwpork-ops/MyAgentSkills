@@ -2,7 +2,7 @@
 
 ## 存储与优先级
 
-每层一份 `rules.yaml`，`schemaVersion` 为 1，以 `rules.schema.json` 校验。活动规则路径为：
+每层一份 `rules.yaml`，以 `rules.schema.json` 校验。活动规则路径为：
 
 - 系统：`<用户主目录>/.agents/skill-data/cpp-code-style/system/rules.yaml`
 - 用户：`<用户主目录>/.agents/skill-data/cpp-code-style/rules.yaml`
