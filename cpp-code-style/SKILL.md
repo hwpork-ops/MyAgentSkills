@@ -17,6 +17,35 @@ description: Use when writing, reviewing, formatting, or checking C++ code again
 
 运行时可使用共享 CLI：`python -B <skill>/scripts/style.py --project <项目根> status|list|get|explain|check`。命令和存储细节见 [CLI 参考](references/cli.md) 与 [数据契约](references/data-contract.md)。
 
+## 分层合并与冲突判定
+
+判断规则关系时，必须先解析规则 ID 和 `overrides`，再判断语义是否冲突。不得仅根据 `summary`、`appliesTo` 或自然语言描述相似，就推断一条规则覆盖另一条规则或报告为优先级冲突。
+
+合并规则如下：
+
+1. 相同 ID：项目层完整替换用户层，用户层完整替换系统层；被替换规则不再作为有效规则执行。
+2. 不同 ID：默认同时生效，不得自动推断其中一条替代另一条。只有存在适用的 `overrides` 声明时，才按声明范围进行局部替代。
+3. 格式规则：合并后的相同格式选项叶子值不一致，属于实际配置冲突；以 `validate` 结果为准，不凭人工阅读摘要判定。
+4. 语义范围重叠：不同 ID 的 `appliesTo` 存在交集时，先报告为规则范围重叠。如果规则方向不同但没有覆盖声明，报告为缺少显式覆盖建模；只有确认规则内容无法同时满足时，才报告实际冲突。
+5. 项目文档：README、AGENTS.md 或其他仓库规范文档不会自动成为项目规则层。只有写入项目 `rules.yaml` 的规则才参与 CLI 分层合并。外部文档与规则层不一致时，分别说明两者来源，不得假装已经完成覆盖。
+
+发现重叠或疑似冲突时，使用以下结构报告：
+
+```text
+规则解析结果：
+
+- 规则 A：<id>，来源：<layer>
+- 规则 B：<id>，来源：<layer>
+- ID 是否相同：是 / 否
+- 是否存在 overrides：是 / 否
+- 合并结果：<哪条生效，或两条并存>
+- 判定：有效覆盖 / 规则并存 / 语义重叠 / 缺少覆盖声明 / 实际配置冲突
+```
+
+例如，`system.naming.variables` 使用 `snake_case`，而 `user.naming.identifiers` 使用 `camelCase` 时，两个 ID 不同，当前按设计同时存在；它们可能在变量命名范围上语义重叠，但不构成优先级冲突。若要替代系统规则，应在用户层使用相同的 `naming.variables` ID，或由用户明确建模适用的 `overrides`。
+
+项目层缺失时，`status` 应报告整体 `ready: false`，但仍应分别保留和说明有效的系统层、用户层规则；不得因为项目层尚未初始化，就错误否定上层规则。
+
 ## 渐进式披露
 
 `list` 只返回元数据，不读取 detail。复杂规则必须通过 `get` 加载详情后才能执行语义判断；不能凭摘要改写代码。语义检查由审查者阅读源码和规则详情完成，不得把 `needs-review` 或 `not-executed` 当作通过。
