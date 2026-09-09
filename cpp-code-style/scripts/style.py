@@ -7,9 +7,10 @@ import sys
 import subprocess
 import yaml
 
-from core import RuleError, Store, list_rules, status
+from core import RuleError, Store, list_rules, parse, status
 from handlers import check_files, export_format, formatter_info
 from proposals import apply, propose
+from profiles import catalog_upgrade
 
 
 def main():
@@ -26,7 +27,8 @@ def main():
     explaining = commands.add_parser("explain", help="Read rule provenance and capability readiness")
     explaining.add_argument("id")
     commands.add_parser("validate", help="Validate every layer, detail, and scoped override")
-    commands.add_parser("status", help="Report initialization state without writing")
+    status_command = commands.add_parser("status", help="Report initialization state without writing")
+    status_command.add_argument("--catalog", type=Path)
     commands.add_parser("export", help="Return effective .clang-format text without writing it")
     proposing = commands.add_parser("propose", help="Upsert rules or remove overrides; no rule writes")
     proposing.add_argument("--layer", choices=["system", "user", "project"], required=True)
@@ -46,6 +48,14 @@ def main():
     code = 0
     if args.command == "status":
         result = status(args.project, args.user_home)
+        if args.catalog is None:
+            result.update({"upgradeAvailable": None, "upgrade": None})
+        else:
+            active = None
+            if result["layers"]["system"]["state"] in {"empty", "valid"}:
+                active_path = Path(result["layers"]["system"]["path"])
+                active = parse(active_path.read_text(encoding="utf-8"))
+            result.update(catalog_upgrade(active, args.catalog))
     else:
         store = Store(args.project, args.user_home)
     if args.command == "status":

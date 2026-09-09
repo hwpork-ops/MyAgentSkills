@@ -194,6 +194,59 @@ class CLITest(unittest.TestCase):
         result = self.invoke("apply", "--proposal", proposal, "--confirm", plan["digest"], ok=False)
         self.assertEqual(result.returncode, 2)
 
+    def write_catalog(self, revision="2026.09.2", package_path="google/rules.yaml",
+                      package_revision=None):
+        root = self.root / "catalog"
+        package_revision = package_revision or revision
+        if not package_path.startswith("../"):
+            self.write(root / package_path, {
+                "schemaVersion": 1,
+                "profile": profile(revision=package_revision),
+                "baseStyle": "Google",
+                "rules": [],
+            })
+        index = root / "index.yaml"
+        self.write(index, {
+            "schemaVersion": 1,
+            "defaultProfile": "google",
+            "profiles": [{
+                "id": "google",
+                "name": "Google C++ Style",
+                "revision": revision,
+                "path": package_path,
+                "summary": "Curated Google C++ baseline",
+                "coverage": {
+                    "included": ["headers", "naming"],
+                    "omitted": ["google-internal-libraries"],
+                },
+            }],
+        })
+        return index
+
+    def test_catalog_reports_newer_matching_bundled_profile(self):
+        self.initialize_empty_layers()
+        catalog = self.write_catalog(revision="2026.09.2")
+        result = self.output("status", "--catalog", catalog)
+        self.assertTrue(result["ready"])
+        self.assertTrue(result["upgradeAvailable"])
+        self.assertEqual(result["upgrade"]["currentRevision"], "2026.09.1")
+        self.assertEqual(result["upgrade"]["candidateRevision"], "2026.09.2")
+
+    def test_catalog_does_not_offer_upgrade_for_custom_profile(self):
+        self.initialize_empty_layers()
+        data = yaml.safe_load((self.system_data / "rules.yaml").read_text(encoding="utf-8"))
+        data["profile"]["origin"] = "custom"
+        self.write(self.system_data / "rules.yaml", data)
+        result = self.output("status", "--catalog", self.write_catalog())
+        self.assertFalse(result["upgradeAvailable"])
+
+    def test_catalog_rejects_escape_and_profile_mismatch(self):
+        escaped = self.write_catalog(package_path="../rules.yaml")
+        self.assertEqual(self.invoke("status", "--catalog", escaped, ok=False).returncode, 2)
+
+        mismatch = self.write_catalog(package_revision="different")
+        self.assertEqual(self.invoke("status", "--catalog", mismatch, ok=False).returncode, 2)
+
     def test_project_wins_and_list_does_not_disclose_config(self):
         self.layer(self.user_data, rule(options={"IndentWidth": 2}))
         self.layer(self.project_data, rule(options={"IndentWidth": 8}))
