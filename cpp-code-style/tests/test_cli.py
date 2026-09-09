@@ -280,6 +280,22 @@ class CLITest(unittest.TestCase):
         self.assertTrue(CLI.is_file())
         self.assertFalse((MANAGER / "scripts").exists())
 
+    def test_complete_initialization_then_query_and_check(self):
+        plan = self.output("propose", "--layer", "system", "--input", GOOGLE)
+        proposal = self.root / "system.json"
+        proposal.write_text(json.dumps(plan), encoding="utf-8")
+        self.output("apply", "--proposal", proposal, "--confirm", plan["digest"])
+        self.layer(self.user_data)
+        self.layer(self.project_data)
+
+        self.assertTrue(self.output("status", "--catalog", CATALOG)["ready"])
+        self.assertEqual(self.output("get", "naming.variables")["layer"], "system")
+
+        source = self.project / "sample.cpp"
+        source.write_text("int value = 0;\n", encoding="utf-8")
+        result = self.invoke("check", source, "--rule", "naming.variables", ok=False)
+        self.assertEqual(json.loads(result.stdout)["results"][0]["status"], "needs-review")
+
     def test_project_wins_and_list_does_not_disclose_config(self):
         self.layer(self.user_data, rule(options={"IndentWidth": 2}))
         self.layer(self.project_data, rule(options={"IndentWidth": 8}))
