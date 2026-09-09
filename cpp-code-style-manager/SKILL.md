@@ -5,14 +5,14 @@ description: Initialize and maintain the confirmed system, user, and project C++
 
 # C++ 规范管理
 
-Use this skill for initialization, rule discovery, importing a user-provided source, learning a preference, upgrading a bundled profile, or modifying, disabling, and deleting a rule. The sibling `cpp-code-style` skill consumes the resulting layers while writing and reviewing C++.
+本技能用于初始化、发现规则、导入用户提供的来源、学习个人偏好、升级内置规则包，以及修改、禁用或删除规则。其生成的分层规则由 sibling `cpp-code-style` 技能在编写和审查 C++ 时使用。
 
-Always resolve the shared CLI as `../cpp-code-style/scripts/style.py` relative to this skill directory. If it is absent, report the missing dependency; never install either skill or any dependency, and never create a duplicate implementation here.
+始终以本技能目录为基准，将共享 CLI 解析为 `../cpp-code-style/scripts/style.py`。如果文件不存在，应报告缺失的依赖；不得安装任一技能或任何依赖，也不得在此处创建重复实现。
 
-Read [initialization.md](references/initialization.md) for the ordered initialization and maintenance workflow. Read [source-normalization.md](references/source-normalization.md) when a rule source must be interpreted or normalized.
+有序初始化和维护流程见 [initialization.md](references/initialization.md)；需要解释或归一化规则来源时，阅读 [source-normalization.md](references/source-normalization.md)。
 
-Run `status` first. Process missing layers in system, user, project order. Show the exact proposed content, target path, layer, source, and override effect before every mutation. Use `propose`, ask for explicit confirmation of the displayed proposal and target layer, then use `apply --confirm <digest>`. A digest identifies a proposal; it is not human consent.
+先运行 `status`。按系统、用户、项目的顺序处理缺失层。每次变更前，都要展示准确的提案内容、目标路径、目标层级、来源和覆盖影响。使用 `propose` 生成提案，询问用户是否确认展示的提案及目标层级，然后使用 `apply --confirm <digest>`。digest 只用于标识提案，不代表用户同意。
 
-Bundled profiles are local snapshots under `assets/system-profiles/`; do not access their official sources during initialization. A user-provided URL, file, or document is a separate custom-source workflow and must retain source metadata without copying the source text into rule data.
+内置规则包是 `assets/system-profiles/` 下的本地快照；初始化时不得访问其官方网站来源。用户提供的 URL、文件或文档属于独立的自定义来源流程，必须保留来源元数据，但不能将来源原文复制到规则数据中。
 
-An in-task correction is not persistence authorization. Invalid existing data blocks the workflow without overwrite. Preserve completed layers when a later confirmation is declined or the conversation is interrupted. Do not format a repository, rename symbols, build C++, modify an external engine, or import PV2/FZ10 references automatically.
+任务中的纠正不等于持久化授权。已有数据无效时，应阻止流程并禁止覆盖。后续确认被拒绝或对话中断时，保留已经完成的层。不得自动格式化仓库、重命名符号、构建 C++、修改外部引擎或导入 PV2/FZ10 参考资料。

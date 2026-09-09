@@ -1,13 +1,13 @@
-# Source normalization
+# 来源归一化
 
-When the user supplies an official URL, local file, or document, interpret it as source material and create a temporary candidate YAML for review. Do not copy the source document into the rule store.
+当用户提供官方网站 URL、本地文件或文档时，应将其作为来源材料进行解释，并生成临时的候选 YAML 供审查。不得将来源文档复制到规则存储中。
 
-Every normalization report has exactly three review lists:
+每份归一化报告必须包含以下三个审查列表：
 
-1. Included rules, each with concrete content, scope, severity, source section, and execution capability.
-2. Excluded material, with a reason for each omission.
-3. Unresolved decisions, which must be answered before writing.
+1. 纳入的规则：每条都包含具体内容、适用范围、强制程度、来源章节和执行能力。
+2. 排除的材料：说明每项排除的原因。
+3. 未决的决定：必须在写入前得到回答。
 
-Unresolved content is never written and is never silently downgraded to advisory. The candidate records source locators and retrieval dates in system `profile.sources`; rule-level sources identify the concrete section. The CLI validates schema, details, paths, diffs, digests, and stale targets. The AI owns interpretation and user communication.
+未决内容不得写入，也不得静默降级为 advisory。候选数据在系统 `profile.sources` 中记录来源定位和获取日期；规则级 `source` 标识具体章节。CLI 负责校验 Schema、详情、路径、差异、digest 和过期目标；AI 负责解释来源并与用户沟通。
 
-Candidates and proposal JSON belong in a temporary directory and can be regenerated after interruption. A custom system profile is stored under the user's system data directory and remains user-maintained; it is not replaced by a bundled catalog upgrade.
+候选文件和提案 JSON 应放在临时目录中，对话中断后可以重新生成。自定义系统规则集存放在用户系统数据目录下，由用户自行维护；它不会被 bundled 规则包目录自动替换。
