@@ -6,8 +6,8 @@ from pathlib import Path
 import os
 import tempfile
 
-from core import (RuleError, Store, detail_path, digest, dump, file_hash, parse,
-                  validate_index, validate_config)
+from core import (LAYERS, RuleError, Store, detail_path, digest, dump, file_hash,
+                  parse, validate_index, validate_config)
 from handlers import export_format
 
 
@@ -33,7 +33,9 @@ def propose(store, layer, incoming=None, unset=(), base_style=None, with_format=
     if incoming:
         input_path = Path(incoming).resolve()
         data = parse(input_path.read_text(encoding="utf-8"))
-        validate_index(data)
+        validate_index(data, layer)
+        if layer == "system":
+            document["profile"] = deepcopy(data["profile"])
         for item in data["rules"]:
             full = deepcopy(item)
             if "detail" in item:
@@ -80,12 +82,17 @@ def propose(store, layer, incoming=None, unset=(), base_style=None, with_format=
                 (before or "").splitlines(keepends=True), (after or "").splitlines(keepends=True),
                 fromfile=path_text + " (before)", tofile=path_text + " (after)")),
         })
+    impact = {
+        "system": "All projects using this user's active system baseline",
+        "user": "All projects without a project override",
+        "project": "Current project only",
+    }
     plan = {"schemaVersion": 1, "layer": layer, "project": str(store.project),
             "userHome": str(store.user_home), "snapshot": store.snapshot(),
             "touched": sorted(set(touched)), "writes": writes,
             "formatSnapshot": {"path": str((store.project / ".clang-format").resolve()),
                                "hash": file_hash(store.project / ".clang-format")} if with_format else None,
-            "impact": "All projects without an override" if layer == "user" else "Current project only",
+            "impact": impact[layer],
             "note": "Ask the user whether to persist and which layer; the digest is not proof of human consent"}
     plan["digest"] = digest(plan)
     return plan
@@ -99,8 +106,8 @@ def apply(store, proposal_path, confirmation):
         raise RuleError("Explicit confirmation of the unchanged proposal digest is required")
     if plan["project"] != str(store.project) or plan["userHome"] != str(store.user_home):
         raise RuleError("Proposal belongs to a different project or user")
-    if plan["layer"] not in ("user", "project"):
-        raise RuleError("System rules cannot be written")
+    if plan["layer"] not in LAYERS:
+        raise RuleError("Unknown proposal layer")
     if plan["snapshot"] != store.snapshot():
         raise RuleError("Stale proposal: rules or details changed; propose and confirm again")
     root = store.roots[plan["layer"]].resolve()
