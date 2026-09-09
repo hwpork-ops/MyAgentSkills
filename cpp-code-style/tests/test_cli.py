@@ -21,6 +21,20 @@ def rule(rule_id="format.indentation", options=None):
     }
 
 
+def profile(profile_id="google", revision="2026.09.1", origin="bundled"):
+    return {
+        "id": profile_id,
+        "name": "Google C++ Style",
+        "origin": origin,
+        "revision": revision,
+        "sources": [{
+            "kind": "url",
+            "locator": "https://google.github.io/styleguide/cppguide.html",
+            "retrievedOn": "2026-09-09",
+        }],
+    }
+
+
 class CLITest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -30,6 +44,7 @@ class CLITest(unittest.TestCase):
         self.project = self.root / "project"
         self.project.mkdir()
         self.user_data = self.home / ".agents/skill-data/cpp-code-style"
+        self.system_data = self.user_data / "system"
         self.project_data = self.project / ".agents/skill-data/cpp-code-style"
 
     def write(self, path, data):
@@ -52,6 +67,14 @@ class CLITest(unittest.TestCase):
     def layer(self, path, *rules, **extra):
         self.write(path / "rules.yaml", {"schemaVersion": 1, "rules": list(rules), **extra})
 
+    def initialize_system(self):
+        self.layer(self.system_data, profile=profile(), baseStyle="Google")
+
+    def initialize_empty_layers(self):
+        self.initialize_system()
+        self.layer(self.user_data)
+        self.layer(self.project_data)
+
     def propose(self, data, layer="project", *extra):
         source = self.root / "incoming.yaml"
         self.write(source, data)
@@ -59,6 +82,117 @@ class CLITest(unittest.TestCase):
         proposal = self.root / "proposal.json"
         proposal.write_text(json.dumps(result), encoding="utf-8")
         return proposal, result
+
+    def incoming_path(self, data, name="incoming.yaml"):
+        path = self.root / name
+        self.write(path, data)
+        return path
+
+    def test_status_reports_missing_without_writing(self):
+        result = self.output("status")
+        self.assertFalse(result["ready"])
+        self.assertEqual(
+            {key: value["state"] for key, value in result["layers"].items()},
+            {"system": "missing", "user": "missing", "project": "missing"},
+        )
+        self.assertFalse(self.user_data.exists())
+        self.assertFalse(self.project_data.exists())
+
+    def test_status_treats_empty_layers_as_ready(self):
+        self.initialize_empty_layers()
+        result = self.output("status")
+        self.assertTrue(result["ready"])
+        self.assertTrue(all(row["state"] == "empty" for row in result["layers"].values()))
+
+    def test_status_reports_invalid_without_overwriting(self):
+        path = self.user_data / "rules.yaml"
+        path.parent.mkdir(parents=True)
+        path.write_text("schemaVersion: 1\nrules: [", encoding="utf-8")
+        before = path.read_bytes()
+        result = self.output("status")
+        self.assertEqual(result["layers"]["user"]["state"], "invalid")
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_profile_is_required_only_for_system(self):
+        self.layer(self.system_data, baseStyle="Google")
+        self.assertEqual(self.output("status")["layers"]["system"]["state"], "invalid")
+        self.layer(self.system_data, profile=profile(), baseStyle="Google")
+        self.layer(self.user_data, profile=profile())
+        self.assertEqual(self.output("status")["layers"]["user"]["state"], "invalid")
+
+    def test_system_requires_base_style(self):
+        self.layer(self.system_data, profile=profile())
+        self.assertEqual(self.output("status")["layers"]["system"]["state"], "invalid")
+
+    def test_status_marks_missing_detail_invalid(self):
+        item = rule()
+        item.pop("config")
+        item["detail"] = "details/missing.yaml"
+        self.layer(self.project_data, item)
+        result = self.output("status")
+        self.assertEqual(result["layers"]["project"]["state"], "invalid")
+
+    def test_check_requires_complete_initialization(self):
+        source = self.project / "a.cpp"
+        source.write_text("int x;\n", encoding="utf-8")
+        result = self.invoke("check", source, ok=False)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("not initialized", result.stderr)
+
+    def test_system_proposal_initializes_missing_baseline(self):
+        incoming = {
+            "schemaVersion": 1,
+            "profile": profile(),
+            "baseStyle": "Google",
+            "rules": [],
+        }
+        proposal, plan = self.propose(incoming, "system")
+        result = self.output("apply", "--proposal", proposal, "--confirm", plan["digest"])
+        stored = yaml.safe_load((self.system_data / "rules.yaml").read_text(encoding="utf-8"))
+        self.assertEqual(result["layer"], "system")
+        self.assertEqual(stored["profile"]["id"], "google")
+        self.assertEqual(stored["baseStyle"], "Google")
+
+    def test_custom_system_proposal_records_user_maintained_source(self):
+        custom = profile("team-guide", "manual-1", origin="custom")
+        custom["name"] = "Team C++ Guide"
+        custom["sources"] = [{
+            "kind": "document",
+            "locator": "Team C++ handbook supplied by the user",
+            "retrievedOn": "2026-09-09",
+        }]
+        proposal, plan = self.propose({
+            "schemaVersion": 1,
+            "profile": custom,
+            "baseStyle": "Google",
+            "rules": [],
+        }, "system")
+        self.output("apply", "--proposal", proposal, "--confirm", plan["digest"])
+        stored = yaml.safe_load((self.system_data / "rules.yaml").read_text(encoding="utf-8"))
+        self.assertEqual(stored["profile"]["origin"], "custom")
+        self.assertEqual(stored["profile"]["sources"][0]["kind"], "document")
+
+    def test_profile_is_rejected_from_non_system_proposals(self):
+        incoming = self.incoming_path({
+            "schemaVersion": 1,
+            "profile": profile(),
+            "rules": [],
+        })
+        for layer in ("user", "project"):
+            result = self.invoke("propose", "--layer", layer, "--input", incoming, ok=False)
+            self.assertEqual(result.returncode, 2)
+
+    def test_system_proposal_is_stale_after_system_change(self):
+        incoming = {
+            "schemaVersion": 1,
+            "profile": profile(),
+            "baseStyle": "Google",
+            "rules": [],
+        }
+        proposal, plan = self.propose(incoming, "system")
+        self.layer(self.system_data, profile=profile(revision="manual"), baseStyle="Google")
+        result = self.invoke("apply", "--proposal", proposal, "--confirm", plan["digest"], ok=False)
+        self.assertEqual(result.returncode, 2)
 
     def test_project_wins_and_list_does_not_disclose_config(self):
         self.layer(self.user_data, rule(options={"IndentWidth": 2}))
@@ -133,6 +267,7 @@ class CLITest(unittest.TestCase):
         self.assertNotEqual(self.invoke("list", ok=False).returncode, 0)
 
     def test_unknown_format_handler_is_not_reported_as_pass(self):
+        self.initialize_empty_layers()
         item = rule()
         item["config"] = {"handler": "not-installed"}
         self.layer(self.project_data, item)
@@ -142,6 +277,7 @@ class CLITest(unittest.TestCase):
         self.assertEqual(next(r for r in json.loads(result.stdout)["results"] if r["id"] == item["id"])["status"], "not-executed")
 
     def test_semantic_check_is_pending(self):
+        self.initialize_empty_layers()
         item = rule("comments.intent")
         item["execution"] = {"check": "semantic", "fix": "semantic"}
         item["config"] = {"requirement": "Explain ownership accurately"}
@@ -163,6 +299,7 @@ class CLITest(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("clang-format"), "clang-format not installed")
     def test_real_formatter_export_check_and_fix(self):
+        self.initialize_empty_layers()
         self.layer(self.user_data, rule(options={"IndentWidth": 2, "UseTab": "Never"}), baseStyle="LLVM")
         self.layer(self.project_data, rule(options={"IndentWidth": 4, "UseTab": "Never"}))
         exported = self.output("export")
@@ -178,6 +315,7 @@ class CLITest(unittest.TestCase):
         self.assertEqual(self.output("check", source)["results"][0]["status"], "pass")
 
     def test_utf8_bom_and_invalid_bytes_are_violations(self):
+        self.initialize_empty_layers()
         item = rule("files.encoding")
         item["config"] = {"handler": "utf8-no-bom"}
         item["execution"]["fix"] = "unavailable"
@@ -191,6 +329,7 @@ class CLITest(unittest.TestCase):
 
 
     def test_synthetic_layer_fixtures_import_and_keep_scope(self):
+        self.initialize_system()
         fixtures = Path(__file__).parent / "fixtures" / "layers"
         for layer in ("user", "project"):
             plan = self.output(
@@ -207,6 +346,7 @@ class CLITest(unittest.TestCase):
         self.assertEqual(self.output("get", "naming.struct-field")["layer"], "user")
 
     def test_duplicate_format_leaf_and_cyclic_overrides_are_rejected(self):
+        self.initialize_empty_layers()
         self.layer(self.project_data, rule(), rule("format.other"))
         self.assertNotEqual(self.invoke("validate", ok=False).returncode, 0)
         one, two = rule("a"), rule("b", {"ColumnLimit": 100})
@@ -223,6 +363,7 @@ class CLITest(unittest.TestCase):
         self.assertEqual(target.read_bytes(), before)
 
     def test_unavailable_formatter_rule_remains_unexecuted(self):
+        self.initialize_empty_layers()
         item = rule()
         item["execution"]["check"] = "unavailable"
         self.layer(self.project_data, item)
@@ -233,6 +374,7 @@ class CLITest(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("clang-format"), "clang-format not installed")
     def test_partial_format_fix_respects_other_rules_fix_policy(self):
+        self.initialize_empty_layers()
         blocked = rule("format.width", {"ColumnLimit": 120})
         blocked["execution"]["fix"] = "semantic"
         self.layer(self.project_data, rule(), blocked)
@@ -258,13 +400,14 @@ class CLITest(unittest.TestCase):
 
     def test_empty_base_query_does_not_create_data_directories(self):
         data = self.output("list")
-        self.assertEqual(data["settings"]["baseStyle"], "LLVM")
+        self.assertNotIn("baseStyle", data["settings"])
         self.assertFalse(self.user_data.exists())
         self.assertFalse(self.project_data.exists())
 
 
     @unittest.skipUnless(shutil.which("clang-format"), "clang-format not installed")
     def test_nonformat_rule_does_not_suppress_system_baseline(self):
+        self.initialize_empty_layers()
         item = rule("files.encoding")
         item["config"] = {"handler": "utf8-no-bom"}
         item["execution"]["fix"] = "unavailable"
@@ -278,6 +421,7 @@ class CLITest(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("clang-format"), "clang-format not installed")
     def test_unchanged_export_target_is_still_watched(self):
+        self.initialize_empty_layers()
         self.layer(self.project_data, rule())
         target = self.project / ".clang-format"
         target.write_text(self.output("export")["content"], encoding="utf-8", newline="\n")

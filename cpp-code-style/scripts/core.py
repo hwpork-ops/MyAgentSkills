@@ -68,11 +68,29 @@ def detail_path(root, relative):
     return path
 
 
-def validate_index(data):
+def layer_roots(project, user_home):
+    project = Path(project).resolve()
+    user_root = Path(user_home).resolve() / DATA_PATH
+    return {
+        "system": user_root / "system",
+        "user": user_root,
+        "project": project / DATA_PATH,
+    }
+
+
+def validate_index(data, layer):
     try:
-        jsonschema.Draft202012Validator(SCHEMA).validate(data)
+        jsonschema.Draft202012Validator(
+            SCHEMA, format_checker=jsonschema.FormatChecker()
+        ).validate(data)
     except jsonschema.ValidationError as exc:
         raise RuleError(f"Invalid rules at {list(exc.absolute_path)}: {exc.message}") from exc
+    if layer == "system" and "profile" not in data:
+        raise RuleError("System rules require profile metadata")
+    if layer == "system" and "baseStyle" not in data:
+        raise RuleError("System rules require baseStyle")
+    if layer != "system" and "profile" in data:
+        raise RuleError(f"{layer} rules cannot declare a system profile")
     ids = [item["id"] for item in data["rules"]]
     if len(ids) != len(set(ids)):
         raise RuleError("Duplicate rule IDs in the same layer")
@@ -111,26 +129,24 @@ class Store:
     def __init__(self, project, user_home, files=None):
         self.project = Path(project).resolve()
         self.user_home = Path(user_home).resolve()
-        self.roots = {
-            "system": SKILL / "references",
-            "user": self.user_home / DATA_PATH,
-            "project": self.project / DATA_PATH,
-        }
+        self.roots = layer_roots(self.project, self.user_home)
         self.files = files or {}
         self.documents = {}
+        self.present = {}
         for layer, root in self.roots.items():
             path = self.index_path(layer)
             text = self.read_text(path)
+            self.present[layer] = text is not None
             data = parse(text) if text is not None else {"schemaVersion": 1, "rules": []}
-            validate_index(data)
+            if self.present[layer]:
+                validate_index(data, layer)
             for item in data["rules"]:
                 if "detail" in item:
                     detail_path(root, item["detail"])
             self.documents[layer] = data
 
     def index_path(self, layer):
-        name = "system.yaml" if layer == "system" else "rules.yaml"
-        return (self.roots[layer] / name).resolve()
+        return (self.roots[layer] / "rules.yaml").resolve()
 
     def read_text(self, path):
         key = str(path.resolve())
@@ -183,6 +199,8 @@ class Store:
         for layer in LAYERS:
             for rule_id in self.metadata(layer):
                 self.get(rule_id, layer)
+        if not all(self.present.values()):
+            return {"valid": True, "ruleCount": len(self.metadata())}
         effective = self.metadata()
         active = {key: item for key, item in effective.items() if item["enabled"]}
         for key, item in active.items():
@@ -209,7 +227,9 @@ class Store:
 
     def format_options(self):
         settings, sources = self.settings()
-        options = {"BasedOnStyle": settings.get("baseStyle", "LLVM"), "Language": "Cpp"}
+        if "baseStyle" not in settings:
+            raise RuleError("No active baseStyle is configured")
+        options = {"BasedOnStyle": settings["baseStyle"], "Language": "Cpp"}
         owners = {}
         rule_ids = []
 
@@ -237,6 +257,11 @@ class Store:
                 rule_ids.append(key)
         return options, owners, rule_ids
 
+    def require_ready(self):
+        if not all(self.present.values()):
+            raise RuleError("C++ rules are not initialized")
+        self.validate()
+
     def snapshot(self):
         paths = {self.index_path(layer) for layer in LAYERS}
         paths.add(SKILL / "references/rules.schema.json")
@@ -246,6 +271,45 @@ class Store:
                     paths.add(detail_path(self.roots[layer], item["detail"]))
         return {str(path.resolve()): file_hash(path) for path in sorted(paths)}
 
+
+def _validate_layer_details(root, data):
+    for item in data["rules"]:
+        full = deepcopy(item)
+        if "detail" in item:
+            path = detail_path(root, item["detail"])
+            text = path.read_text(encoding="utf-8")
+            detail = parse(text)
+            if not isinstance(detail, dict) or set(detail) != {"id", "config"}:
+                raise RuleError(f"Detail requires exactly id and config: {path}")
+            if detail["id"] != item["id"]:
+                raise RuleError(f"Detail ID mismatch: {path}")
+            full["config"] = detail["config"]
+        validate_config(full)
+
+
+def status(project, user_home):
+    roots = layer_roots(project, user_home)
+    result = {"ready": False, "layers": {}}
+    for layer in LAYERS:
+        path = (roots[layer] / "rules.yaml").resolve()
+        row = {"path": str(path)}
+        try:
+            if not path.is_file():
+                row["state"] = "missing"
+            else:
+                data = parse(path.read_text(encoding="utf-8"))
+                validate_index(data, layer)
+                _validate_layer_details(roots[layer], data)
+                row["state"] = "empty" if not data["rules"] else "valid"
+                row["ruleCount"] = len(data["rules"])
+        except (OSError, UnicodeError, RuleError, yaml.YAMLError, TypeError, ValueError) as exc:
+            row["state"] = "invalid"
+            row["error"] = str(exc)
+        result["layers"][layer] = row
+    result["ready"] = all(
+        row["state"] in {"empty", "valid"} for row in result["layers"].values()
+    )
+    return result
 
 def list_rules(store, layer):
     rows = []

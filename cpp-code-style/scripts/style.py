@@ -7,7 +7,7 @@ import sys
 import subprocess
 import yaml
 
-from core import RuleError, Store, list_rules
+from core import RuleError, Store, list_rules, status
 from handlers import check_files, export_format, formatter_info
 from proposals import apply, propose
 
@@ -26,9 +26,10 @@ def main():
     explaining = commands.add_parser("explain", help="Read rule provenance and capability readiness")
     explaining.add_argument("id")
     commands.add_parser("validate", help="Validate every layer, detail, and scoped override")
+    commands.add_parser("status", help="Report initialization state without writing")
     commands.add_parser("export", help="Return effective .clang-format text without writing it")
     proposing = commands.add_parser("propose", help="Upsert rules or remove overrides; no rule writes")
-    proposing.add_argument("--layer", choices=["user", "project"], required=True)
+    proposing.add_argument("--layer", choices=["system", "user", "project"], required=True)
     proposing.add_argument("--input", type=Path, help="Incoming rules.yaml with details relative to it")
     proposing.add_argument("--unset", action="append", default=[])
     proposing.add_argument("--base-style")
@@ -42,9 +43,14 @@ def main():
     checking.add_argument("--rule", action="append")
     checking.add_argument("--fix", action="store_true", help="Apply supported automatic fixes only")
     args = parser.parse_args()
-    store = Store(args.project, args.user_home)
     code = 0
-    if args.command == "list":
+    if args.command == "status":
+        result = status(args.project, args.user_home)
+    else:
+        store = Store(args.project, args.user_home)
+    if args.command == "status":
+        pass
+    elif args.command == "list":
         result = list_rules(store, args.layer)
     elif args.command == "get":
         result = store.get(args.id, args.layer)
@@ -67,7 +73,7 @@ def main():
     elif args.command == "validate":
         result = store.validate()
     elif args.command == "export":
-        store.validate()
+        store.require_ready()
         result = export_format(store, args.clang_format)
     elif args.command == "propose":
         if not (args.input or args.unset or args.base_style or args.with_format):
@@ -82,6 +88,7 @@ def main():
     elif args.command == "apply":
         result = apply(store, args.proposal, args.confirm)
     else:
+        store.require_ready()
         result = check_files(store, args.files, args.clang_format, args.fix, args.rule)
         code = 0 if result["complete"] else 1
     print(json.dumps(result, ensure_ascii=False, indent=2))
