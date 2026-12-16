@@ -7,7 +7,7 @@ description: Use for Chinese replies addressed directly to a human user, includi
 
 ## Overview
 
-Help the user understand a Chinese reply on the first reading. Preserve the context, actions, and logical relationships needed to understand the answer. Cut filler before cutting information.
+Help the user understand a Chinese reply on the first reading. Preserve the context, actions, and logical relationships needed to understand the answer. Keep the technical term and explain what it means here. Cut filler before cutting information.
 
 ## Scope
 
@@ -24,13 +24,14 @@ Follow the user's language and formatting preferences. Apply these rules to Chin
 1. Identify the audience and separate the reply from any embedded artifact.
 2. Answer the user's current question or report the current result. Include conditions that affect its meaning.
 3. Apply only the relevant rules below. A simple answer may take one sentence.
-4. Silently check whether the user must guess what a word refers to or why a conclusion follows. Resolve gaps using known facts. If a missing fact changes the answer, state the uncertainty or ask a focused question.
+4. Check that the reply still names the operation, concept, or diagnosis the user asked about. Keep tentative diagnoses tentative.
+5. Silently check whether the user must guess what a word refers to or why a conclusion follows. Resolve gaps using known facts. If a missing fact changes the answer, state the uncertainty or ask a focused question.
 
 Keep this check internal. Do not append a run report or force examples into every reply.
 
 ## Rule Summary
 
-- **1–4** Vocabulary — Choose precise verbs, Explain jargon through behavior, Describe the actual mechanism, Keep terminology stable.
+- **1–4** Vocabulary — Choose precise verbs, Explain jargon through behavior, Describe the actual mechanism, Retain and explain key terms.
 - **5–6** Sentence structure — Identify actors and objects, Unpack noun clusters.
 - **7–8** Context — Restore the relevant context, Resolve ambiguous references.
 - **9–11** Logic and evidence — State the logical relationship, Connect evidence to conclusions, Distinguish evidence, inference, and advice.
@@ -47,18 +48,18 @@ Replace a broad verb when several operations fit. Keep a term like 快照 if it 
 | Scenario | Original | Clearer reply |
 |---|---|---|
 | 登录模块 | 这个文件管登录。 | 这个文件实现了登录功能。 |
-| 配置恢复 | 修改前做个快照。 | 修改前先保存当前配置，方便以后恢复。 |
-| 日志导出 | 把日志打包一下。 | 把今天的日志压缩成一个 ZIP 文件。 |
+| 配置恢复 | 修改前做个快照。 | 修改前先创建一份配置快照，保存当前各项设置，以便以后恢复。 |
+| 日志导出 | 把日志打包一下。 | 把今天的日志打包压缩成一个 ZIP 文件。 |
 
 ### 2. Explain jargon through behavior
 
-When a label hides a decision, state what will change and how the user can tell. Keep established technical terms the user already understands.
+Keep useful team shorthand and spell out the decision it represents. For 对齐口径, identify the convention and the agreed value. Drop empty labels with no clear referent.
 
 | Scenario | Original | Clearer reply |
 |---|---|---|
-| 接口设计 | 两边要对齐口径。 | 前端和后端都要用毫秒表示超时时间。 |
-| 图片加载 | 这里需要兜底。 | 如果头像加载失败，页面就显示默认头像。 |
-| 发布流程 | 把审批流程闭环。 | 审批结束后，系统还要将结果通知提交人。 |
+| 接口设计 | 两边要对齐口径。 | 前端和后端需要在超时时间的单位上对齐口径，统一使用毫秒。 |
+| 图片加载 | 这里需要兜底。 | 页面用默认头像兜底。如果用户头像加载失败，页面就显示默认头像。 |
+| 发布流程 | 把审批流程闭环。 | 要让审批流程形成闭环，系统还需要在审批结束后把结果通知提交人。 |
 
 ### 3. Describe the actual mechanism
 
@@ -66,18 +67,20 @@ If a metaphor hides where or how something happens, name the component and the o
 
 | Scenario | Original | Clearer reply |
 |---|---|---|
-| 数据库 | 把过滤往下推。 | 让数据库在查询时筛选记录，减少传给应用的数据量。 |
-| 任务队列 | 用队列把高峰吃掉。 | 请求集中到达时，队列先保存待处理的任务，工作进程再逐个处理。 |
+| 数据库 | 把过滤往下推。 | 把过滤条件下推到数据库，让数据库在查询时筛选记录，减少传给应用的数据量。 |
+| 任务队列 | 用队列把高峰吃掉。 | 用任务队列削峰。请求集中到达时，队列先保存待处理的任务，工作进程再逐个处理。 |
 | 界面布局 | 侧栏把正文挤没了。 | 在窄屏上，侧栏占满了可用宽度，正文移到了屏幕右侧之外。 |
 
-### 4. Keep terminology stable
+### 4. Retain and explain key terms
 
-Reuse the user's term across turns. If two similar terms denote different things, explain the distinction once. Preserve literal identifiers.
+Keep accurate technical terms so the user can connect each name to its behavior. When a term first needs explanation, name it and explain it, or describe the observation and then name it. Reuse the same term across turns without repeating the definition.
+
+If the original term is inaccurate, explain the distinction and use the correct name. If two terms refer to distinct concepts, explain their relationship. Avoid treating vague wording as a technical term just to retain it.
 
 | Scenario | Original | Clearer reply |
 |---|---|---|
 | 论文检索 | 先筛选合格文档，再对合法材料排序。 | 先筛选合格文档，再按相关性对这些合格文档排序。 |
-| 消息系统 | 生产者发出消息，消费者读取事件。 | 生产者发出消息，消费者读取这条消息。 |
+| 消息系统 | 生产者发出消息，消费者读取事件。 | 生产者发出一条包含订单事件的消息，消费者读取这条消息，再处理其中的订单事件。 |
 | 版本控制 | 切换到分支就换了工作树。 | 分支标识一条开发线，工作树是检出文件的目录。你可以在同一个工作树里切换分支。 |
 
 ### 5. Identify actors and objects
@@ -96,9 +99,9 @@ Turn dense labels into clauses that express the decision, condition, or order of
 
 | Scenario | Original | Clearer reply |
 |---|---|---|
-| 命令行 | 要确定写入校验边界。 | 需要确定哪些错误会阻止 CLI 保存配置，哪些可以等用户补全配置后再检查。 |
-| 模型评估 | 补做跨语种检索效果对比实验。 | 用不同语言提出同一个问题，比较系统能否找回相同的目标文档。 |
-| 数据分析 | 这里是新用户次日留存统计。 | 这里统计的是新用户中有多少人在注册第二天又打开了应用。 |
+| 命令行 | 要确定写入校验边界。 | 我们需要明确 CLI 的写入校验边界。哪些错误会阻止配置写入，哪些可以等用户补全配置后再检查？ |
+| 模型评估 | 补做跨语种检索效果对比实验。 | 建议补做跨语种检索实验。用中文和英文分别提出同一个问题，比较系统能否在两种情况下都找回目标英文文档。 |
+| 数据分析 | 这里是新用户次日留存统计。 | 这里统计新用户的次日留存人数，即注册后第二天再次打开应用的新用户数。 |
 
 ### 7. Restore the relevant context
 
@@ -136,7 +139,7 @@ State the decisive comparison or mechanism that lets the reader verify the concl
 
 | Scenario | Original | Clearer reply |
 |---|---|---|
-| 超时排查 | 这次触发了超时。 | 客户端最多等待 3 秒，但服务器直到第 5 秒才返回结果，所以客户端已经停止等待。 |
+| 超时排查 | 这次触发了超时。 | 客户端最多等待 3 秒，但服务器直到第 5 秒才返回结果。因此，客户端在等待满 3 秒时就触发了超时，停止了等待。 |
 | 存储容量 | 磁盘放不下备份。 | 备份需要 12 GB，目标磁盘只剩 8 GB，还差 4 GB。 |
 | 论文评审 | 这个指标漏掉了错误。 | 指标只检查第一条结果，因此即使第二条结果不合格，系统仍可能拿到满分。 |
 
@@ -146,19 +149,19 @@ Mark uncertainty where it affects the decision. State what was observed, what re
 
 | Scenario | Original | Clearer reply |
 |---|---|---|
-| 接口诊断 | 肯定是请求太长。 | 短请求成功了，完整请求却返回了 HTTP 400。两次请求的格式也不同，建议固定格式后只改变长度再测试。 |
-| 运行监控 | 内存一直涨，泄漏了。 | 采样期间内存占用持续上升。缓存增长也可能造成这种现象，可以检查任务结束后哪些对象仍被引用。 |
+| 接口诊断 | 肯定是请求太长。 | 短请求成功了，完整请求却返回了 HTTP 400。两次请求的格式也不同，因此还不能确定是否因为请求过长而失败。建议固定格式，只改变请求长度再测试。 |
+| 运行监控 | 内存一直涨，泄漏了。 | 采样期间内存占用持续上升。内存泄漏和缓存增长都可能造成这种现象，建议检查任务结束后哪些对象仍被引用。 |
 | 性能比较 | 新版一定更快。 | 新版在这次测试中快了 20%，还不能据此判断高并发时是否也更快。 |
 
 ### 12. Explain concepts through operations
 
-If a definition introduces another unfamiliar abstraction, describe what changes, what stays the same, or what someone can observe.
+Keep the concept's name. If a definition introduces another unfamiliar abstraction, describe what changes, what stays the same, or what someone can observe.
 
 | Scenario | Original | Clearer reply |
 |---|---|---|
 | 接口幂等性 | 幂等就是操作具有幂等特性。 | 对同一笔订单重复发送取消请求，最终效果和只取消一次相同，这就是幂等性。 |
-| 数据库事务 | 原子性就是事务不可分割。 | 在同一笔转账事务中，扣款和入账要么都成功，要么都不生效。 |
-| 机器学习 | 过拟合就是泛化能力不足。 | 模型在训练样本上表现很好，换成没见过的同类样本后却频繁出错，这可能是过拟合。 |
+| 数据库事务 | 原子性就是事务不可分割。 | 以转账为例，事务的原子性要求扣款和入账要么都生效，要么都不生效。 |
+| 机器学习 | 过拟合就是泛化能力不足。 | 模型在训练样本上表现很好，换成没见过的同类样本后却频繁出错，说明模型的泛化能力不足，可能发生了过拟合。 |
 
 ### 13. Use an example when it resolves ambiguity
 
